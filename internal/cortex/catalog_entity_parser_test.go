@@ -239,7 +239,9 @@ info:
   x-cortex-tag: test
   x-cortex-slack:
     channels:
-      - name: engineering
+      - id: C0123456789
+        name: null
+      - name: 2024
         id: null
         description: 2024
   x-cortex-link:
@@ -249,6 +251,9 @@ info:
       description: true
 `)
 	require.NoError(t, err)
-	assert.Equal(t, []cortex.CatalogEntitySlackIntegrationChannel{{Name: "engineering", Description: "2024"}}, entity.Slack.Channels)
+	assert.Equal(t, []cortex.CatalogEntitySlackIntegrationChannel{
+		{ID: "C0123456789"},
+		{Name: "2024", Description: "2024"},
+	}, entity.Slack.Channels)
 	assert.Equal(t, "true", entity.Links[0].Description)
 }

@@ -847,10 +847,11 @@ func (c *CatalogEntityParser) interpolateSlack(entity *CatalogEntityData, slackM
 		for _, channel := range channels {
 			channelMap := channel.(map[string]interface{})
 			id, _ := scalarString(channelMap["id"])
+			name, _ := scalarString(channelMap["name"])
 			description, _ := scalarString(channelMap["description"])
 			entity.Slack.Channels = append(entity.Slack.Channels, CatalogEntitySlackIntegrationChannel{
 				ID:                   id,
-				Name:                 MapFetchToString(channelMap, "name"),
+				Name:                 name,
 				Description:          description,
 				NotificationsEnabled: MapFetch(channelMap, "notificationsEnabled", false).(bool),
 			})
