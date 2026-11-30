@@ -206,3 +206,49 @@ info:
 	require.NoError(t, err)
 	assert.Equal(t, []string{"app", "123", ""}, entity.StaticAnalysis.Veracode.ApplicationNames)
 }
+
+func TestYamlToEntityReadsSlackChannelAndLinkFields(t *testing.T) {
+	entity, err := parseDescriptor(t, `
+info:
+  x-cortex-tag: test
+  x-cortex-slack:
+    channels:
+      - id: C0123456789
+        description: Team channel
+        notificationsEnabled: true
+      - name: engineering
+  x-cortex-link:
+    - name: Runbook
+      type: runbook
+      url: https://example.com/runbook
+      description: On-call runbook
+`)
+	require.NoError(t, err)
+	assert.Equal(t, []cortex.CatalogEntitySlackIntegrationChannel{
+		{ID: "C0123456789", Description: "Team channel", NotificationsEnabled: true},
+		{Name: "engineering"},
+	}, entity.Slack.Channels)
+	assert.Equal(t, []cortex.CatalogEntityLink{
+		{Name: "Runbook", Type: "runbook", Url: "https://example.com/runbook", Description: "On-call runbook"},
+	}, entity.Links)
+}
+
+func TestYamlToEntityReadsSlackChannelAndLinkFieldsOfAnyScalar(t *testing.T) {
+	entity, err := parseDescriptor(t, `
+info:
+  x-cortex-tag: test
+  x-cortex-slack:
+    channels:
+      - name: engineering
+        id: null
+        description: 2024
+  x-cortex-link:
+    - name: Runbook
+      type: runbook
+      url: https://example.com/runbook
+      description: true
+`)
+	require.NoError(t, err)
+	assert.Equal(t, []cortex.CatalogEntitySlackIntegrationChannel{{Name: "engineering", Description: "2024"}}, entity.Slack.Channels)
+	assert.Equal(t, "true", entity.Links[0].Description)
+}

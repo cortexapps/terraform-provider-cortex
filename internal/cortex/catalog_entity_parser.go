@@ -174,10 +174,12 @@ func (c *CatalogEntityParser) YamlToEntity(yamlEntity map[string]interface{}) (C
 func (c *CatalogEntityParser) interpolateLinks(entity *CatalogEntityData, links []interface{}) {
 	for _, link := range links {
 		linkMap := link.(map[string]interface{})
+		description, _ := scalarString(linkMap["description"])
 		entity.Links = append(entity.Links, CatalogEntityLink{
-			Name: MapFetchToString(linkMap, "name"),
-			Type: MapFetchToString(linkMap, "type"),
-			Url:  MapFetchToString(linkMap, "url"),
+			Name:        MapFetchToString(linkMap, "name"),
+			Type:        MapFetchToString(linkMap, "type"),
+			Url:         MapFetchToString(linkMap, "url"),
+			Description: description,
 		})
 	}
 }
@@ -844,8 +846,12 @@ func (c *CatalogEntityParser) interpolateSlack(entity *CatalogEntityData, slackM
 		channels := slackMap["channels"].([]interface{})
 		for _, channel := range channels {
 			channelMap := channel.(map[string]interface{})
+			id, _ := scalarString(channelMap["id"])
+			description, _ := scalarString(channelMap["description"])
 			entity.Slack.Channels = append(entity.Slack.Channels, CatalogEntitySlackIntegrationChannel{
+				ID:                   id,
 				Name:                 MapFetchToString(channelMap, "name"),
+				Description:          description,
 				NotificationsEnabled: MapFetch(channelMap, "notificationsEnabled", false).(bool),
 			})
 		}
@@ -950,14 +956,22 @@ func isEmptyString(s string) bool {
 func stringValues(values []interface{}) []string {
 	var strs []string
 	for _, value := range values {
-		switch v := value.(type) {
-		case string:
-			strs = append(strs, v)
-		case int, int64, uint64, float64, bool:
-			strs = append(strs, fmt.Sprint(v))
+		if s, ok := scalarString(value); ok {
+			strs = append(strs, s)
 		}
 	}
 	return strs
+}
+
+// scalarString converts a string, number or boolean to a string. It reports false for a null value or a non-scalar.
+func scalarString(value interface{}) (string, bool) {
+	switch v := value.(type) {
+	case string:
+		return v, true
+	case int, int64, uint64, float64, bool:
+		return fmt.Sprint(v), true
+	}
+	return "", false
 }
 
 // SonarQube

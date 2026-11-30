@@ -439,6 +439,10 @@ Required:
 - `type` (String) Type of the link. Valid values are `runbook`, `documentation`, `logs`, `dashboard`, `metrics`, `healthcheck`, `OPENAPI`, `ASYNC_API`.
 - `url` (String) URL of the link.
 
+Optional:
+
+- `description` (String) Description of the link.
+
 
 <a id="nestedatt--microsoft_teams"></a>
 ### Nested Schema for `microsoft_teams`
@@ -569,13 +573,12 @@ Optional:
 <a id="nestedatt--slack--channels"></a>
 ### Nested Schema for `slack.channels`
 
-Required:
-
-- `name` (String) Slack channel name.
-
 Optional:
 
-- `notifications_enabled` (Boolean) Whether the slack channel should receive notifications.
+- `description` (String) Description of the Slack channel.
+- `id` (String) Slack channel ID, such as `C0123456789`. Prefer it to `name`, which changes when the channel is renamed. At least one of `id` or `name` is required.
+- `name` (String) Slack channel name. At least one of `id` or `name` is required.
+- `notifications_enabled` (Boolean) Whether the slack channel should receive notifications. Defaults to `false`.
 
 
 

@@ -28,6 +28,11 @@ resource "cortex_catalog_entity" "products-service" {
       {
         name                  = "engineering"
         notifications_enabled = false
+      },
+      {
+        id                    = "C0123456789"
+        description           = "Team channel"
+        notifications_enabled = true
       }
     ]
   }
@@ -39,9 +44,10 @@ resource "cortex_catalog_entity" "products-service" {
 
   links = [
     {
-      name = "Internal Docs"
-      type = "documentation"
-      url  = "https://internal-docs.cortex.io/products-service"
+      name        = "Internal Docs"
+      type        = "documentation"
+      url         = "https://internal-docs.cortex.io/products-service"
+      description = "Architecture and onboarding docs"
     }
   ]
 
