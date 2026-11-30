@@ -219,6 +219,13 @@ func TestAccCatalogEntityResourceComplete(t *testing.T) {
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "links.0.name", "Internal Docs"),
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "links.0.type", "documentation"),
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "links.0.url", "https://internal-docs.cortex.io/products-service"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "links.0.description", "Architecture and onboarding docs"),
+
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.#", "1"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.0.id", "C0123456789"),
+					resource.TestCheckNoResourceAttr("cortex_catalog_entity.test", "slack.channels.0.name"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.0.description", "Team channel"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.0.notifications_enabled", "true"),
 
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "git.github.repository", "cortexio/products-service"),
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "git.gitlab.repository", "cortexio/products-service"),
@@ -267,6 +274,9 @@ func TestAccCatalogEntityResourceComplete(t *testing.T) {
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "owners.#", "4"),
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "groups.#", "2"),
 					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "links.#", "1"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "links.0.description", "Architecture and onboarding docs"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.0.id", "C0123456789"),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.0.description", "Team channel"),
 				),
 			},
 			// Delete testing automatically occurs in TestCase
@@ -318,11 +328,22 @@ resource "cortex_catalog_entity" "test" {
 
   links = [
     {
-      name = "Internal Docs"
-      type = "documentation"
-      url  = "https://internal-docs.cortex.io/products-service"
+      name        = "Internal Docs"
+      type        = "documentation"
+      url         = "https://internal-docs.cortex.io/products-service"
+      description = "Architecture and onboarding docs"
     }
   ]
+
+  slack = {
+    channels = [
+      {
+        id                    = "C0123456789"
+        description           = "Team channel"
+        notifications_enabled = true
+      }
+    ]
+  }
 
   metadata = jsonencode({
 	"my-key": "the value",
