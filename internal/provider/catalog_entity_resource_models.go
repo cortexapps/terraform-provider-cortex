@@ -611,25 +611,33 @@ func (o *CatalogEntityParentResourceModel) FromApiModel(entity *cortex.CatalogEn
  ***********************************************************************************************************************/
 
 type CatalogEntityLinkResourceModel struct {
-	Name types.String `tfsdk:"name"`
-	Type types.String `tfsdk:"type"`
-	Url  types.String `tfsdk:"url"`
+	Name        types.String `tfsdk:"name"`
+	Type        types.String `tfsdk:"type"`
+	Url         types.String `tfsdk:"url"`
+	Description types.String `tfsdk:"description"`
 }
 
 func (o *CatalogEntityLinkResourceModel) ToApiModel() cortex.CatalogEntityLink {
 	return cortex.CatalogEntityLink{
-		Type: o.Type.ValueString(),
-		Name: o.Name.ValueString(),
-		Url:  o.Url.ValueString(),
+		Type:        o.Type.ValueString(),
+		Name:        o.Name.ValueString(),
+		Url:         o.Url.ValueString(),
+		Description: o.Description.ValueString(),
 	}
 }
 
 func (o *CatalogEntityLinkResourceModel) FromApiModel(link *cortex.CatalogEntityLink) CatalogEntityLinkResourceModel {
-	return CatalogEntityLinkResourceModel{
+	obj := CatalogEntityLinkResourceModel{
 		Type: types.StringValue(link.Type),
 		Name: types.StringValue(link.Name),
 		Url:  types.StringValue(link.Url),
 	}
+	if link.Description != "" {
+		obj.Description = types.StringValue(link.Description)
+	} else {
+		obj.Description = types.StringNull()
+	}
+	return obj
 }
 
 /***********************************************************************************************************************
@@ -2192,29 +2200,50 @@ func (o *CatalogEntitySlackResourceModel) FromApiModel(ctx context.Context, diag
 }
 
 type CatalogEntitySlackChannelResourceModel struct {
+	ID                   types.String `tfsdk:"id"`
 	Name                 types.String `tfsdk:"name"`
+	Description          types.String `tfsdk:"description"`
 	NotificationsEnabled types.Bool   `tfsdk:"notifications_enabled"`
 }
 
 func (o *CatalogEntitySlackChannelResourceModel) AttrTypes() map[string]attr.Type {
 	return map[string]attr.Type{
+		"id":                    types.StringType,
 		"name":                  types.StringType,
+		"description":           types.StringType,
 		"notifications_enabled": types.BoolType,
 	}
 }
 
 func (o *CatalogEntitySlackChannelResourceModel) ToApiModel() cortex.CatalogEntitySlackIntegrationChannel {
 	return cortex.CatalogEntitySlackIntegrationChannel{
+		ID:                   o.ID.ValueString(),
 		Name:                 o.Name.ValueString(),
+		Description:          o.Description.ValueString(),
 		NotificationsEnabled: o.NotificationsEnabled.ValueBool(),
 	}
 }
 
 func (o *CatalogEntitySlackChannelResourceModel) FromApiModel(entity *cortex.CatalogEntitySlackIntegrationChannel) CatalogEntitySlackChannelResourceModel {
-	return CatalogEntitySlackChannelResourceModel{
-		Name:                 types.StringValue(entity.Name),
+	obj := CatalogEntitySlackChannelResourceModel{
 		NotificationsEnabled: types.BoolValue(entity.NotificationsEnabled),
 	}
+	if entity.ID != "" {
+		obj.ID = types.StringValue(entity.ID)
+	} else {
+		obj.ID = types.StringNull()
+	}
+	if entity.Name != "" {
+		obj.Name = types.StringValue(entity.Name)
+	} else {
+		obj.Name = types.StringNull()
+	}
+	if entity.Description != "" {
+		obj.Description = types.StringValue(entity.Description)
+	} else {
+		obj.Description = types.StringNull()
+	}
+	return obj
 }
 
 /***********************************************************************************************************************

@@ -1,6 +1,8 @@
 Changelog for the Cortex terraform provider.
 
 ## Unreleased
+* `cortex_catalog_entity`: an update no longer deletes a Slack channel's `id` and `description` or a link's `description` that were set outside Terraform, also with `ignore_changes = [slack, links]`. The provider dropped these fields when it read the entity, and an update writes the whole descriptor back. `slack.channels` now accepts `id` and `description`, and `name` is optional: a channel needs `id`, `name`, or both. `links` now accepts `description`. These attributes can't be empty strings, so a channel with `name = ""` is now a validation error instead of an empty channel. If you set these fields outside Terraform and don't ignore changes to them, the next plan shows their removal; add them to your configuration to keep them.
+* `cortex_catalog_entity`: a Slack channel without `notifications_enabled` no longer fails the apply with "Provider produced inconsistent result after apply". The attribute now defaults to `false`.
 * `cortex_entity_relationship`: an apply no longer fails with "Provider produced inconsistent result after apply" when Cortex takes more than 3 seconds to show changed destinations. The provider now waits up to 15 seconds. If Cortex still shows the old destinations, the apply succeeds with a warning and keeps the applied destinations in state.
 * The provider is built with Go 1.26.10. Its TLS checks now reject certificate chains through the eight compromised eMudhra intermediate CAs, also when the system trust store still has their roots.
 * Add `cortex_integration_configuration` resource to manage integration configurations for Datadog, GitLab, Harness, incident.io, Jira, PagerDuty, and Rootly.

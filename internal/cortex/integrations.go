@@ -728,12 +728,14 @@ func (o *CatalogEntitySlack) Enabled() bool {
 }
 
 type CatalogEntitySlackIntegrationChannel struct {
-	Name                 string `json:"name" yaml:"name"`
+	ID                   string `json:"id,omitempty" yaml:"id,omitempty"`
+	Name                 string `json:"name,omitempty" yaml:"name,omitempty"`
+	Description          string `json:"description,omitempty" yaml:"description,omitempty"`
 	NotificationsEnabled bool   `json:"notificationsEnabled,omitempty" yaml:"notificationsEnabled,omitempty"`
 }
 
 func (o *CatalogEntitySlackIntegrationChannel) Enabled() bool {
-	return o.Name != ""
+	return o.ID != "" || o.Name != ""
 }
 
 /***********************************************************************************************************************

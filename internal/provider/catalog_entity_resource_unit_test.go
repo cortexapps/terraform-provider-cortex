@@ -2,6 +2,7 @@ package provider_test
 
 import (
 	"fmt"
+	"reflect"
 	"regexp"
 	"testing"
 
@@ -92,6 +93,23 @@ func checkStoredInfoAbsent(f *fakeCatalogApi, tag, key string) resource.TestChec
 		info, _ := descriptor["info"].(map[string]any)
 		if _, ok := info[key]; ok {
 			return fmt.Errorf("entity %q stores %s: %v", tag, key, info[key])
+		}
+		return nil
+	}
+}
+
+// checkStoredInfo checks one info key of the stored unit-test-entity descriptor.
+func checkStoredInfo(f *fakeCatalogApi, key string, want any) resource.TestCheckFunc {
+	return func(*terraform.State) error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		descriptor, ok := f.descriptors["unit-test-entity"]
+		if !ok {
+			return fmt.Errorf("entity %q does not exist", "unit-test-entity")
+		}
+		info, _ := descriptor["info"].(map[string]any)
+		if !reflect.DeepEqual(info[key], want) {
+			return fmt.Errorf("entity %q stores %s: %v, want %v", "unit-test-entity", key, info[key], want)
 		}
 		return nil
 	}
@@ -302,6 +320,152 @@ func TestUnitCatalogEntity_ReadErrorKeepsState(t *testing.T) {
 				PreConfig: func() { fake.setReadFails(false) },
 				Config:    minimalCatalogEntity(url),
 				PlanOnly:  true,
+			},
+		},
+	})
+}
+
+// Update POSTs the whole descriptor, which replaces the stored one, so a Slack channel or link field that the provider
+// does not read is deleted when any other attribute changes. ignore_changes keeps the value from state, so it does not
+// help unless the read keeps the field.
+func TestUnitCatalogEntity_UpdateKeepsSlackChannelAndLinkFields(t *testing.T) {
+	fake, url := newFakeCatalogApi(t)
+	config := func(name string) string {
+		return catalogUnitConfig(url, fmt.Sprintf(`
+resource "cortex_catalog_entity" "test" {
+  name = %q
+  tag  = "unit-test-entity"
+
+  lifecycle {
+    ignore_changes = [slack, links]
+  }
+}`, name))
+	}
+	slack := map[string]any{"channels": []any{
+		map[string]any{"id": "C0123456789", "description": "Team channel", "notificationsEnabled": true},
+	}}
+	links := []any{
+		map[string]any{"name": "Runbook", "type": "runbook", "url": "https://example.com/runbook", "description": "On-call runbook"},
+	}
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{Config: config("Unit Test Entity")},
+			{
+				PreConfig: func() {
+					fake.setInfo("unit-test-entity", "x-cortex-slack", slack)
+					fake.setInfo("unit-test-entity", "x-cortex-link", links)
+				},
+				Config: config("Renamed Unit Test Entity"),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					checkStoredInfo(fake, "x-cortex-slack", slack),
+					checkStoredInfo(fake, "x-cortex-link", links),
+				),
+			},
+		},
+	})
+}
+
+func TestUnitCatalogEntity_SlackChannelByIdAndLinkDescription(t *testing.T) {
+	fake, url := newFakeCatalogApi(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: catalogUnitConfig(url, `
+resource "cortex_catalog_entity" "test" {
+  name = "Unit Test Entity"
+  tag  = "unit-test-entity"
+
+  links = [
+    {
+      name        = "Runbook"
+      type        = "runbook"
+      url         = "https://example.com/runbook"
+      description = "On-call runbook"
+    }
+  ]
+
+  slack = {
+    channels = [
+      {
+        id                    = "C0123456789"
+        description           = "Team channel"
+        notifications_enabled = true
+      }
+    ]
+  }
+}`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					checkStoredInfo(fake, "x-cortex-slack", map[string]any{"channels": []any{
+						map[string]any{"id": "C0123456789", "description": "Team channel", "notificationsEnabled": true},
+					}}),
+					checkStoredInfo(fake, "x-cortex-link", []any{
+						map[string]any{"name": "Runbook", "type": "runbook", "url": "https://example.com/runbook", "description": "On-call runbook"},
+					}),
+					resource.TestCheckNoResourceAttr("cortex_catalog_entity.test", "slack.channels.0.name"),
+				),
+			},
+			{
+				ResourceName:                         "cortex_catalog_entity.test",
+				ImportState:                          true,
+				ImportStateId:                        "unit-test-entity",
+				ImportStateVerify:                    true,
+				ImportStateVerifyIdentifierAttribute: "tag",
+			},
+		},
+	})
+}
+
+// The provider omits an empty string on write, so it would read back as null and fail the apply.
+func TestUnitCatalogEntity_InvalidSlackChannelsAndLinks(t *testing.T) {
+	for name, tc := range map[string]struct{ attribute, err string }{
+		"channel without id or name": {`slack = { channels = [{ description = "Team channel" }] }`, `At least one attribute out of`},
+		"empty channel id":           {`slack = { channels = [{ id = "" }] }`, `string length must be at least 1`},
+		"empty channel name":         {`slack = { channels = [{ name = "" }] }`, `string length must be at least 1`},
+		"empty channel description":  {`slack = { channels = [{ id = "C0123456789", description = "" }] }`, `string length must be at least 1`},
+		"empty link description":     {`links = [{ name = "Runbook", type = "runbook", url = "https://example.com/runbook", description = "" }]`, `string length must be at least 1`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, url := newFakeCatalogApi(t)
+			resource.UnitTest(t, resource.TestCase{
+				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+				Steps: []resource.TestStep{
+					{
+						Config: catalogUnitConfig(url, `
+resource "cortex_catalog_entity" "test" {
+  name = "Unit Test Entity"
+  tag  = "unit-test-entity"
+
+  `+tc.attribute+`
+}`),
+						ExpectError: regexp.MustCompile(tc.err),
+					},
+				},
+			})
+		})
+	}
+}
+
+func TestUnitCatalogEntity_SlackChannelWithoutNotificationsEnabled(t *testing.T) {
+	fake, url := newFakeCatalogApi(t)
+	resource.UnitTest(t, resource.TestCase{
+		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
+		Steps: []resource.TestStep{
+			{
+				Config: catalogUnitConfig(url, `
+resource "cortex_catalog_entity" "test" {
+  name = "Unit Test Entity"
+  tag  = "unit-test-entity"
+
+  slack = {
+    channels = [{ id = "C0123456789" }]
+  }
+}`),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					checkStoredInfo(fake, "x-cortex-slack", map[string]any{"channels": []any{map[string]any{"id": "C0123456789"}}}),
+					resource.TestCheckResourceAttr("cortex_catalog_entity.test", "slack.channels.0.notifications_enabled", "false"),
+				),
 			},
 		},
 	})

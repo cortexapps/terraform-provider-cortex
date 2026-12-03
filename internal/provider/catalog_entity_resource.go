@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
@@ -183,6 +184,13 @@ func (r *CatalogEntityResource) Schema(ctx context.Context, req resource.SchemaR
 						"url": schema.StringAttribute{
 							MarkdownDescription: "URL of the link.",
 							Required:            true,
+						},
+						"description": schema.StringAttribute{
+							MarkdownDescription: "Description of the link.",
+							Optional:            true,
+							Validators: []validator.String{
+								stringvalidator.LengthAtLeast(1),
+							},
 						},
 					},
 				},
@@ -1039,13 +1047,33 @@ func (r *CatalogEntityResource) Schema(ctx context.Context, req resource.SchemaR
 						Optional:            true,
 						NestedObject: schema.NestedAttributeObject{
 							Attributes: map[string]schema.Attribute{
+								"id": schema.StringAttribute{
+									MarkdownDescription: "Slack channel ID, such as `C0123456789`. Prefer it to `name`, which changes when the channel is renamed. At least one of `id` or `name` is required.",
+									Optional:            true,
+									Validators: []validator.String{
+										stringvalidator.LengthAtLeast(1),
+									},
+								},
 								"name": schema.StringAttribute{
-									MarkdownDescription: "Slack channel name.",
-									Required:            true,
+									MarkdownDescription: "Slack channel name. At least one of `id` or `name` is required.",
+									Optional:            true,
+									Validators: []validator.String{
+										stringvalidator.LengthAtLeast(1),
+										stringvalidator.AtLeastOneOf(path.MatchRelative().AtParent().AtName("id")),
+									},
+								},
+								"description": schema.StringAttribute{
+									MarkdownDescription: "Description of the Slack channel.",
+									Optional:            true,
+									Validators: []validator.String{
+										stringvalidator.LengthAtLeast(1),
+									},
 								},
 								"notifications_enabled": schema.BoolAttribute{
-									MarkdownDescription: "Whether the slack channel should receive notifications.",
+									MarkdownDescription: "Whether the slack channel should receive notifications. Defaults to `false`.",
 									Optional:            true,
+									Computed:            true,
+									Default:             booldefault.StaticBool(false),
 								},
 							},
 						},
