@@ -1,6 +1,9 @@
 package provider
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+
 	"github.com/cortexapps/terraform-provider-cortex/internal/cortex"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
@@ -15,6 +18,7 @@ type PluginResourceModel struct {
 	Name                types.String         `tfsdk:"name"`
 	Description         types.String         `tfsdk:"description"`
 	Blob                types.String         `tfsdk:"blob"`
+	BlobSha256          types.String         `tfsdk:"blob_sha256"`
 	Contexts            []PluginContextModel `tfsdk:"contexts"`
 	IsDraft             types.Bool           `tfsdk:"is_draft"`
 	MinimumRoleRequired types.String         `tfsdk:"minimum_role_required"`
@@ -164,6 +168,7 @@ func (m *PluginResourceModel) FromApiModel(plugin cortex.Plugin, prior *PluginRe
 	default:
 		m.Blob = types.StringNull()
 	}
+	m.BlobSha256 = blobSha256(m.Blob)
 
 	var priorContexts []PluginContextModel
 	if prior != nil && len(prior.Contexts) == len(plugin.Contexts) {
@@ -235,6 +240,18 @@ func cqlVersionFromApi(apiValue string, prior types.String, hasPrior bool) types
 		return types.StringNull()
 	}
 	return optionalString(apiValue)
+}
+
+// blobSha256 returns the lowercase hex SHA-256 of blob. It is null or unknown when blob is.
+func blobSha256(blob types.String) types.String {
+	if blob.IsUnknown() {
+		return types.StringUnknown()
+	}
+	if blob.IsNull() {
+		return types.StringNull()
+	}
+	sum := sha256.Sum256([]byte(blob.ValueString()))
+	return types.StringValue(hex.EncodeToString(sum[:]))
 }
 
 func optionalString(s string) types.String {

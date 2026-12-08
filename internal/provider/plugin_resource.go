@@ -180,9 +180,17 @@ func (r *PluginResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Required:            true,
 			},
 			"blob": schema.StringAttribute{
-				MarkdownDescription: "Source code of the plugin, as one HTML file. Use `file(\"${path.module}/plugin.html\")` to read it from a file.",
-				Required:            true,
-				Validators:          []validator.String{stringvalidator.LengthAtLeast(1)},
+				MarkdownDescription: "Source code of the plugin, as one HTML file. Use `file(\"${path.module}/plugin.html\")` to read it from a file. " +
+					"It is marked sensitive so that plans do not print it; `blob_sha256` shows when it changes.",
+				Required:   true,
+				Sensitive:  true,
+				Validators: []validator.String{stringvalidator.LengthAtLeast(1)},
+			},
+			"blob_sha256": schema.StringAttribute{
+				MarkdownDescription: "SHA-256 of `blob`, in lowercase hex. Plans show it change when the blob changes. " +
+					"It matches `sha256(...)`, `filesha256(...)` and `sha256sum`.",
+				Computed:      true,
+				PlanModifiers: []planmodifier.String{pluginBlobSha256Modifier{}},
 			},
 			"minimum_role_required": schema.StringAttribute{
 				MarkdownDescription: "Lowest role that can see the plugin: `VIEWER`, `USER`, `MANAGER`, `OWNER`, or the tag of a custom role.",
@@ -224,6 +232,30 @@ func (r *PluginResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 		},
 	}
+}
+
+// pluginBlobSha256Modifier plans blob_sha256 from the planned blob, so the plan shows the new hash instead of
+// "(known after apply)". The hash is unknown while the blob is.
+type pluginBlobSha256Modifier struct{}
+
+func (m pluginBlobSha256Modifier) Description(_ context.Context) string {
+	return "Sets the value to the SHA-256 of the planned blob."
+}
+
+func (m pluginBlobSha256Modifier) MarkdownDescription(ctx context.Context) string {
+	return m.Description(ctx)
+}
+
+func (m pluginBlobSha256Modifier) PlanModifyString(ctx context.Context, req planmodifier.StringRequest, resp *planmodifier.StringResponse) {
+	if req.Plan.Raw.IsNull() {
+		return // The resource is being destroyed.
+	}
+	var blob types.String
+	resp.Diagnostics.Append(req.Plan.GetAttribute(ctx, path.Root("blob"), &blob)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	resp.PlanValue = blobSha256(blob)
 }
 
 /***********************************************************************************************************************

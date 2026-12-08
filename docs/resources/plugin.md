@@ -74,7 +74,7 @@ resource "cortex_plugin" "deployments" {
 
 ### Required
 
-- `blob` (String) Source code of the plugin, as one HTML file. Use `file("${path.module}/plugin.html")` to read it from a file.
+- `blob` (String, Sensitive) Source code of the plugin, as one HTML file. Use `file("${path.module}/plugin.html")` to read it from a file. It is marked sensitive so that plans do not print it; `blob_sha256` shows when it changes.
 - `contexts` (Attributes List) Where the plugin appears. (see [below for nested schema](#nestedatt--contexts))
 - `minimum_role_required` (String) Lowest role that can see the plugin: `VIEWER`, `USER`, `MANAGER`, `OWNER`, or the tag of a custom role.
 - `name` (String) Display name of the plugin.
@@ -90,6 +90,7 @@ resource "cortex_plugin" "deployments" {
 
 ### Read-Only
 
+- `blob_sha256` (String) SHA-256 of `blob`, in lowercase hex. Plans show it change when the blob changes. It matches `sha256(...)`, `filesha256(...)` and `sha256sum`.
 - `id` (String) Same as `tag`.
 - `last_updated` (String) When the plugin was last updated.
 

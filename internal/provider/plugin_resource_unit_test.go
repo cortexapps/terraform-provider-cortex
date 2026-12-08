@@ -12,7 +12,15 @@ import (
 
 	"github.com/cortexapps/terraform-provider-cortex/internal/cortex"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
+)
+
+const (
+	pluginBlobV1Sha256 = "7cb4d775425584ab6046f908ad2cf49c7a2fe54d1b8a337f094d885a278b5c05"
+	pluginBlobV2Sha256 = "641035447f18af40db250daebd7a1609248dfdcca363e7d158f920bb93b348d4"
 )
 
 // fakePluginApi stores plugins like the backend does. Like the real API, it returns the blob only when it is asked for
@@ -216,11 +224,19 @@ func TestPluginResource_Lifecycle(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			// Create a GLOBAL plugin. The create response has no blob, so state keeps the configured one.
+			// The plan already has the blob's hash.
 			{
 				Config: pluginUnitConfig(url, pluginGlobalConfig),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectKnownValue(name, tfjsonpath.New("blob_sha256"), knownvalue.StringExact(pluginBlobV1Sha256)),
+						plancheck.ExpectSensitiveValue(name, tfjsonpath.New("blob")),
+					},
+				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(name, "id", "my-plugin"),
 					resource.TestCheckResourceAttr(name, "blob", "<html><body>v1</body></html>"),
+					resource.TestCheckResourceAttr(name, "blob_sha256", pluginBlobV1Sha256),
 					resource.TestCheckResourceAttr(name, "is_draft", "false"),
 					resource.TestCheckResourceAttr(name, "contexts.#", "1"),
 					resource.TestCheckResourceAttr(name, "contexts.0.type", "GLOBAL"),
@@ -233,8 +249,14 @@ func TestPluginResource_Lifecycle(t *testing.T) {
 			// out; it stays null in state, so the plan after the apply is empty.
 			{
 				Config: pluginUnitConfig(url, pluginEntityConfig),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PreApply: []plancheck.PlanCheck{
+						plancheck.ExpectKnownValue(name, tfjsonpath.New("blob_sha256"), knownvalue.StringExact(pluginBlobV2Sha256)),
+					},
+				},
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(name, "blob", "<html><body>v2</body></html>"),
+					resource.TestCheckResourceAttr(name, "blob_sha256", pluginBlobV2Sha256),
 					resource.TestCheckResourceAttr(name, "is_draft", "true"),
 					resource.TestCheckResourceAttr(name, "contexts.#", "2"),
 					resource.TestCheckResourceAttr(name, "contexts.0.entity_filter.type", "CQL_FILTER"),
@@ -262,10 +284,16 @@ func TestPluginResource_Lifecycle(t *testing.T) {
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"contexts.0.entity_filter.cql_version"},
 			},
-			// A blob changed outside Terraform shows up in the plan.
+			// A blob changed outside Terraform shows up in the plan, through its hash.
 			{
-				PreConfig:          func() { fake.setBlob("my-plugin", "<html>changed in Cortex</html>") },
-				Config:             pluginUnitConfig(url, pluginEntityConfig),
+				PreConfig: func() { fake.setBlob("my-plugin", "<html>changed in Cortex</html>") },
+				Config:    pluginUnitConfig(url, pluginEntityConfig),
+				ConfigPlanChecks: resource.ConfigPlanChecks{
+					PostApplyPostRefresh: []plancheck.PlanCheck{
+						plancheck.ExpectResourceAction(name, plancheck.ResourceActionUpdate),
+						plancheck.ExpectKnownValue(name, tfjsonpath.New("blob_sha256"), knownvalue.StringExact(pluginBlobV2Sha256)),
+					},
+				},
 				PlanOnly:           true,
 				ExpectNonEmptyPlan: true,
 			},
