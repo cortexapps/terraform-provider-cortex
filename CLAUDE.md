@@ -73,6 +73,8 @@ Each resource follows this structure:
 - `cortex_department` - Departments
 - `cortex_resource_definition` - Resource type definitions
 - `cortex_scorecard` - Scorecards
+- `cortex_secret` - Secrets (tag and name), created with an empty value
+- `cortex_secret_value` - Value of a secret: either `value` (in state) or the write-only `value_wo` with `value_wo_version`
 
 ### Available Data Sources
 - `cortex_catalog_entity` - Read catalog entities
