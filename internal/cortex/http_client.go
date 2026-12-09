@@ -27,6 +27,7 @@ var BaseUris = map[string]string{
 	"resource_definitions": "/api/v1/catalog/definitions/",
 	"relationship_types":   "/api/v1/relationship-types/",
 	"catalog_pages":        "/api/v1/catalog-pages/",
+	"plugins":              "/api/v1/plugins/",
 }
 
 func Route(domain string, path string) string {
@@ -183,6 +184,10 @@ func (c *HttpClient) ResourceDefinitions() ResourceDefinitionsClientInterface {
 
 func (c *HttpClient) RelationshipTypes() RelationshipTypesClientInterface {
 	return &RelationshipTypesClient{client: c}
+}
+
+func (c *HttpClient) Plugins() PluginsClientInterface {
+	return &PluginsClient{client: c}
 }
 
 func (c *HttpClient) EntityRelationships() EntityRelationshipsClientInterface {

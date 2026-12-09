@@ -71,6 +71,7 @@ Each resource follows this structure:
 - `cortex_catalog_entity_openapi` - OpenAPI specs for catalog entities (YAML format)
 - `cortex_integration_configuration` - Integration configurations. One settings block per integration and a shared `credentials` block; each integration is a definition in `internal/provider/integrations/`, on top of the generic clients in `internal/cortex/integrations/`
 - `cortex_department` - Departments
+- `cortex_plugin` - Plugins (HTML apps shown globally or on entity pages)
 - `cortex_resource_definition` - Resource type definitions
 - `cortex_scorecard` - Scorecards
 
