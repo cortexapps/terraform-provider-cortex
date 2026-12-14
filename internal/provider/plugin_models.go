@@ -3,6 +3,7 @@ package provider
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"strings"
 
 	"github.com/cortexapps/terraform-provider-cortex/internal/cortex"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -82,15 +83,24 @@ func (m *PluginResourceModel) ToCreateRequest() cortex.CreatePluginRequest {
 func (m *PluginResourceModel) ToUpdateRequest() cortex.UpdatePluginRequest {
 	return cortex.UpdatePluginRequest{
 		Name:                m.Name.ValueString(),
-		Description:         m.Description.ValueString(),
+		Description:         nullableString(m.Description),
 		Blob:                m.Blob.ValueString(),
 		Contexts:            pluginContextsToApi(m.Contexts),
 		IsDraft:             m.IsDraft.ValueBool(),
 		MinimumRoleRequired: m.MinimumRoleRequired.ValueString(),
-		IconTag:             m.IconTag.ValueString(),
-		ProxyTag:            m.ProxyTag.ValueString(),
-		Version:             m.Version.ValueString(),
+		IconTag:             nullableString(m.IconTag),
+		ProxyTag:            nullableString(m.ProxyTag),
+		Version:             nullableString(m.Version),
 	}
+}
+
+// nullableString returns nil for a null, unknown or empty value, which is sent as JSON null.
+func nullableString(s types.String) *string {
+	if s.IsNull() || s.IsUnknown() || s.ValueString() == "" {
+		return nil
+	}
+	v := s.ValueString()
+	return &v
 }
 
 func pluginContextsToApi(contexts []PluginContextModel) []cortex.PluginContext {
@@ -170,21 +180,67 @@ func (m *PluginResourceModel) FromApiModel(plugin cortex.Plugin, prior *PluginRe
 	}
 	m.BlobSha256 = blobSha256(m.Blob)
 
-	var priorContexts []PluginContextModel
-	if prior != nil && len(prior.Contexts) == len(plugin.Contexts) {
-		priorContexts = prior.Contexts
-	}
+	priorFilters := matchPriorFilters(plugin.Contexts, prior)
 	m.Contexts = make([]PluginContextModel, len(plugin.Contexts))
 	for i, c := range plugin.Contexts {
-		var priorFilter *PluginEntityFilterModel
-		if priorContexts != nil {
-			priorFilter = priorContexts[i].EntityFilter
-		}
 		m.Contexts[i] = PluginContextModel{
 			Type:         types.StringValue(c.Type),
-			EntityFilter: pluginEntityFilterFromApi(c.EntityFilter, priorFilter),
+			EntityFilter: pluginEntityFilterFromApi(c.EntityFilter, priorFilters[i]),
 		}
 	}
+}
+
+// matchPriorFilters pairs each API context with the prior entity filter that describes it, so that a different
+// order from the API does not mix up filters. Contexts are matched by context type, filter type, category and query,
+// and then, for the ones left, by context type and filter type only. Each prior context is used once; equal contexts
+// are paired in order. The result has a nil filter where nothing matches.
+func matchPriorFilters(contexts []cortex.PluginContext, prior *PluginResourceModel) []*PluginEntityFilterModel {
+	// result[i] is the prior filter for contexts[i]; it stays nil when nothing matches.
+	result := make([]*PluginEntityFilterModel, len(contexts))
+	if prior == nil {
+		return result
+	}
+
+	// used[j] marks prior contexts that are already paired, so two API contexts never take the same one.
+	used := make([]bool, len(prior.Contexts))
+
+	// Each key function turns a context's fields into a comparable string. The passes run from the most specific
+	// key to the least specific, so exact matches are paired before looser ones can claim them. "\x00" separates the
+	// parts so that different field values cannot join into the same string.
+	keys := []func(typ, filterType, category, query string) string{
+		// Pass 1: context type, filter type, category and query must all be equal.
+		func(typ, filterType, category, query string) string {
+			return strings.Join([]string{typ, filterType, category, query}, "\x00")
+		},
+		// Pass 2: context type and filter type only, for contexts whose query or category changed or were defaulted.
+		func(typ, filterType, _, _ string) string { return typ + "\x00" + filterType },
+	}
+
+	for _, key := range keys {
+		for i, c := range contexts {
+			// Skip contexts that an earlier pass already paired, and contexts without a filter (such as GLOBAL).
+			if result[i] != nil || c.EntityFilter == nil {
+				continue
+			}
+			// The key of the API context that we look for in the prior contexts.
+			want := key(c.Type, c.EntityFilter.Type, c.EntityFilter.Category, c.EntityFilter.Query)
+
+			for j, p := range prior.Contexts {
+				if used[j] || p.EntityFilter == nil {
+					continue
+				}
+				f := p.EntityFilter
+				if key(p.Type.ValueString(), f.Type.ValueString(), f.Category.ValueString(), f.Query.ValueString()) == want {
+					// Take the first unused prior context with the same key. Equal contexts are therefore paired in
+					// order, and a prior context is never used twice.
+					used[j] = true
+					result[i] = f
+					break
+				}
+			}
+		}
+	}
+	return result
 }
 
 func pluginEntityFilterFromApi(f *cortex.PluginEntityFilter, prior *PluginEntityFilterModel) *PluginEntityFilterModel {

@@ -90,17 +90,20 @@ type CreatePluginRequest struct {
 	Version             string          `json:"version,omitempty"`
 }
 
-// UpdatePluginRequest is the PUT body for replacing a plugin. The tag is in the path.
+// UpdatePluginRequest is the PUT body for updating a plugin. The tag is in the path.
+//
+// The optional fields have no omitempty: when they are removed from the configuration, they are sent as null so that
+// the old values do not stay on the plugin.
 type UpdatePluginRequest struct {
 	Name                string          `json:"name"`
-	Description         string          `json:"description,omitempty"`
+	Description         *string         `json:"description"`
 	Blob                string          `json:"blob"`
 	Contexts            []PluginContext `json:"contexts"`
 	IsDraft             bool            `json:"isDraft"`
 	MinimumRoleRequired string          `json:"minimumRoleRequired"`
-	IconTag             string          `json:"iconTag,omitempty"`
-	ProxyTag            string          `json:"proxyTag,omitempty"`
-	Version             string          `json:"version,omitempty"`
+	IconTag             *string         `json:"iconTag"`
+	ProxyTag            *string         `json:"proxyTag"`
+	Version             *string         `json:"version"`
 }
 
 // PluginsResponse is one page of the plugin list.

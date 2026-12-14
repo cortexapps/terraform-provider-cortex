@@ -76,9 +76,9 @@ func (f *fakePluginApi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		f.store(cortex.Plugin{
-			Tag: tag, Name: body.Name, Description: body.Description, Blob: body.Blob, Contexts: body.Contexts,
-			IsDraft: body.IsDraft, MinimumRoleRequired: body.MinimumRoleRequired, IconTag: body.IconTag,
-			ProxyTag: body.ProxyTag, Version: body.Version,
+			Tag: tag, Name: body.Name, Description: deref(body.Description), Blob: body.Blob, Contexts: body.Contexts,
+			IsDraft: body.IsDraft, MinimumRoleRequired: body.MinimumRoleRequired, IconTag: deref(body.IconTag),
+			ProxyTag: deref(body.ProxyTag), Version: deref(body.Version),
 		})
 		writePlugin(w, f.plugins[tag], false)
 	case r.Method == http.MethodGet:
@@ -396,4 +396,11 @@ func TestPluginResource_ValidateConfig(t *testing.T) {
 			})
 		})
 	}
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
 }
