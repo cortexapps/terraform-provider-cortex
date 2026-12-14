@@ -8,10 +8,12 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/tfversion"
 )
 
+const testAccSecretTag = "tf_provider_acc_secret"
+
 // Checks that Cortex accepts a secret with an empty value, which cortex_secret creates and cortex_secret_value sets
 // on destroy.
 func TestAccSecretResource(t *testing.T) {
-	tag := "tf_provider_acc_secret"
+	tag := testAccSecretTag
 
 	resource.Test(t, resource.TestCase{
 		PreCheck:                 func() { testAccPreCheck(t) },
@@ -19,7 +21,7 @@ func TestAccSecretResource(t *testing.T) {
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: testAccSecretResourceConfig(tag, "Terraform Acceptance Secret", ""),
+				Config: testAccSecretResourceConfig("Terraform Acceptance Secret", ""),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr("cortex_secret.test", "tag", tag),
 					resource.TestCheckResourceAttr("cortex_secret.test", "name", "Terraform Acceptance Secret"),
@@ -33,7 +35,7 @@ func TestAccSecretResource(t *testing.T) {
 				ImportStateVerify: true,
 			},
 			{
-				Config: testAccSecretResourceConfig(tag, "Terraform Acceptance Secret", `
+				Config: testAccSecretResourceConfig("Terraform Acceptance Secret", `
 resource "cortex_secret_value" "test" {
   secret_id        = cortex_secret.test.id
   value_wo         = "first-value"
@@ -46,7 +48,7 @@ resource "cortex_secret_value" "test" {
 				),
 			},
 			{
-				Config: testAccSecretResourceConfig(tag, "Terraform Acceptance Secret Renamed", `
+				Config: testAccSecretResourceConfig("Terraform Acceptance Secret Renamed", `
 resource "cortex_secret_value" "test" {
   secret_id        = cortex_secret.test.id
   value_wo         = "second-value"
@@ -60,17 +62,17 @@ resource "cortex_secret_value" "test" {
 			},
 			// Destroying the value sets an empty value.
 			{
-				Config: testAccSecretResourceConfig(tag, "Terraform Acceptance Secret Renamed", ""),
+				Config: testAccSecretResourceConfig("Terraform Acceptance Secret Renamed", ""),
 			},
 		},
 	})
 }
 
-func testAccSecretResourceConfig(tag, name, extra string) string {
+func testAccSecretResourceConfig(name, extra string) string {
 	return fmt.Sprintf(`
 resource "cortex_secret" "test" {
   tag  = %q
   name = %q
 }
-%s`, tag, name, extra)
+%s`, testAccSecretTag, name, extra)
 }
