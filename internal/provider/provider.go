@@ -111,6 +111,8 @@ func (p *CortexProvider) Resources(ctx context.Context) []func() resource.Resour
 		NewEntityRelationshipResource,
 		NewCatalogEntityCustomDataResource,
 		NewCatalogEntityOpenAPIResource,
+		NewSecretResource,
+		NewSecretValueResource,
 		integrations.NewResource,
 	}
 }
