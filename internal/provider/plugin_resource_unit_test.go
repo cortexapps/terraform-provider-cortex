@@ -29,6 +29,8 @@ type fakePluginApi struct {
 	mu      sync.Mutex
 	plugins map[string]cortex.Plugin
 	clock   int
+	// sent is the contexts of the last create or update request, before the fake changes them.
+	sent []cortex.PluginContext
 }
 
 func newFakePluginApi(t *testing.T) (*fakePluginApi, string) {
@@ -101,15 +103,31 @@ func (f *fakePluginApi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func (f *fakePluginApi) store(plugin cortex.Plugin) {
-	for _, c := range plugin.Contexts {
+	sent, _ := json.Marshal(plugin.Contexts)
+	_ = json.Unmarshal(sent, &f.sent)
+	for i, c := range plugin.Contexts {
 		defaultCqlVersion(c.EntityFilter)
 		if c.EntityFilter != nil {
 			defaultCqlVersion(c.EntityFilter.CqlFilter)
 		}
+		plugin.Contexts[i].EntityFilter = compoundFromCqlFilter(c.EntityFilter)
 	}
 	f.clock++
 	plugin.LastUpdated = fmt.Sprintf("2026-12-07T10:00:%02dZ", f.clock)
 	f.plugins[plugin.Tag] = plugin
+}
+
+// compoundFromCqlFilter changes a CQL_FILTER for one entity type into a COMPOUND_FILTER, as Cortex does.
+func compoundFromCqlFilter(filter *cortex.PluginEntityFilter) *cortex.PluginEntityFilter {
+	entityTypes := map[string]string{"Service": "service", "Domain": "domain", "Team": "team"}
+	if filter == nil || filter.Type != "CQL_FILTER" || entityTypes[filter.Category] == "" {
+		return filter
+	}
+	return &cortex.PluginEntityFilter{
+		Type:       "COMPOUND_FILTER",
+		TypeFilter: &cortex.PluginTypeFilter{Include: true, Types: []string{entityTypes[filter.Category]}, Providers: []string{}},
+		CqlFilter:  &cortex.PluginEntityFilter{Type: "CQL_FILTER", Category: "Generic", Query: filter.Query, CqlVersion: filter.CqlVersion},
+	}
 }
 
 func defaultCqlVersion(filter *cortex.PluginEntityFilter) {
@@ -264,15 +282,17 @@ func TestPluginResource_Lifecycle(t *testing.T) {
 					resource.TestCheckResourceAttr(name, "contexts.1.entity_filter.cql_filter.cql_version", "1.0"),
 					resource.TestCheckResourceAttr(name, "contexts.1.entity_filter.type_filter.providers.0", "AWS"),
 					resource.TestCheckNoResourceAttr(name, "contexts.1.entity_filter.entity_group_filter.excluded_entity_groups"),
-					checkFakePlugin(fake, func(p cortex.Plugin) error {
-						if p.Contexts[1].EntityFilter.CqlFilter.Type != "CQL_FILTER" {
-							return fmt.Errorf("cql_filter was sent without its type: %+v", p.Contexts[1].EntityFilter.CqlFilter)
+					func(*terraform.State) error {
+						fake.mu.Lock()
+						defer fake.mu.Unlock()
+						if fake.sent[1].EntityFilter.CqlFilter.Type != "CQL_FILTER" {
+							return fmt.Errorf("cql_filter was sent without its type: %+v", fake.sent[1].EntityFilter.CqlFilter)
 						}
-						if p.Contexts[0].EntityFilter.TypeFilter != nil || p.Contexts[0].EntityFilter.EntityGroupFilter != nil {
-							return fmt.Errorf("CQL_FILTER was sent with group or type filters: %+v", p.Contexts[0].EntityFilter)
+						if fake.sent[0].EntityFilter.TypeFilter != nil || fake.sent[0].EntityFilter.EntityGroupFilter != nil {
+							return fmt.Errorf("CQL_FILTER was sent with group or type filters: %+v", fake.sent[0].EntityFilter)
 						}
 						return nil
-					}),
+					},
 				),
 			},
 			// Import reads the blob with includeBlob=true. Without a configuration to compare with, it takes the CQL
