@@ -34,7 +34,7 @@ resource "cortex_plugin" "deployments" {
       entity_filter = {
         type     = "CQL_FILTER"
         category = "Service"
-        query    = "tag != null"
+        query    = "ownership != null"
       }
     },
     {

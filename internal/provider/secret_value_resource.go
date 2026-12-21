@@ -208,7 +208,7 @@ func (r *SecretValueResource) Create(ctx context.Context, req resource.CreateReq
 		}
 	}
 
-	secret, err := r.client.Secrets().Update(ctx, data.SecretID.ValueString(), cortex.UpdateSecretRequest{Secret: &value})
+	secret, err := r.setValue(ctx, data.SecretID.ValueString(), value)
 	if err != nil {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to set secret value, got error: %s", err))
 		return
@@ -246,7 +246,7 @@ func (r *SecretValueResource) Update(ctx context.Context, req resource.UpdateReq
 
 	plan.ID = state.ID
 	if value != nil {
-		secret, err := r.client.Secrets().Update(ctx, state.ID.ValueString(), cortex.UpdateSecretRequest{Secret: value})
+		secret, err := r.setValue(ctx, state.ID.ValueString(), *value)
 		if err != nil {
 			resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to set secret value, got error: %s", err))
 			return
@@ -266,11 +266,19 @@ func (r *SecretValueResource) Delete(ctx context.Context, req resource.DeleteReq
 		return
 	}
 
-	empty := ""
-	_, err := r.client.Secrets().Update(ctx, data.ID.ValueString(), cortex.UpdateSecretRequest{Secret: &empty})
+	_, err := r.setValue(ctx, data.ID.ValueString(), "")
 	if err != nil && !errors.Is(err, cortex.ApiErrorNotFound) {
 		resp.Diagnostics.AddError("Client Error", fmt.Sprintf("Unable to clear secret value, got error: %s", err))
 	}
+}
+
+// setValue sends the current name with the value, because a PUT without a name clears the name of the secret.
+func (r *SecretValueResource) setValue(ctx context.Context, tagOrId string, value string) (cortex.Secret, error) {
+	secret, err := r.client.Secrets().Get(ctx, tagOrId)
+	if err != nil {
+		return secret, err
+	}
+	return r.client.Secrets().Update(ctx, secret.ID, cortex.UpdateSecretRequest{Name: secret.Name, Secret: &value})
 }
 
 // ImportState accepts the tag or the ID of the secret. The import cannot read the value, so the first apply after the

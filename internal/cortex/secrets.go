@@ -44,8 +44,8 @@ type CreateSecretRequest struct {
 	Tag    string `json:"tag"`
 }
 
-// UpdateSecretRequest is the PUT body. Both fields are optional; an omitted field keeps its value. Secret is a
-// pointer so that an empty value, which clears the secret, is still sent.
+// UpdateSecretRequest is the PUT body. An omitted name clears the name, so send the name on every PUT. An omitted
+// secret keeps the value. Secret is a pointer so that an empty value, which clears the secret, is still sent.
 type UpdateSecretRequest struct {
 	Name   string  `json:"name,omitempty"`
 	Secret *string `json:"secret,omitempty"`
