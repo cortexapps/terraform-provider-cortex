@@ -104,6 +104,8 @@ func (f *fakeSecretsApi) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case http.MethodGet:
 		writeFakeSecret(w, s)
 	case http.MethodPut:
+		// Like the real API, a PUT without a name clears the name.
+		s.Name = ""
 		if body.Name != nil {
 			s.Name = *body.Name
 		}

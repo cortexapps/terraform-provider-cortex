@@ -121,7 +121,7 @@ resource "cortex_plugin" %[1]q {
       entity_filter = {
         type        = "CQL_FILTER"
         category    = "Service"
-        query       = "tag != null"
+        query       = "ownership != null"
         cql_version = "2.0"
       }
     },
@@ -131,7 +131,7 @@ resource "cortex_plugin" %[1]q {
         type = "COMPOUND_FILTER"
         cql_filter = {
           category    = "Resource"
-          query       = "tag != null"
+          query       = "ownership != null"
           cql_version = "2.0"
         }
         type_filter = {
