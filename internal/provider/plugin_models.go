@@ -183,10 +183,48 @@ func (m *PluginResourceModel) FromApiModel(plugin cortex.Plugin, prior *PluginRe
 	priorFilters := matchPriorFilters(plugin.Contexts, prior)
 	m.Contexts = make([]PluginContextModel, len(plugin.Contexts))
 	for i, c := range plugin.Contexts {
+		filter := c.EntityFilter
+		if p := priorFilters[i]; p == nil || p.Type.ValueString() == pluginFilterCql {
+			if cql := cqlFilterFromCompound(filter); cql != nil {
+				filter = cql
+			}
+		}
 		m.Contexts[i] = PluginContextModel{
 			Type:         types.StringValue(c.Type),
-			EntityFilter: pluginEntityFilterFromApi(c.EntityFilter, priorFilters[i]),
+			EntityFilter: pluginEntityFilterFromApi(filter, priorFilters[i]),
 		}
+	}
+}
+
+var pluginCategoryForEntityType = map[string]string{
+	"service": "Service",
+	"domain":  "Domain",
+	"team":    "Team",
+}
+
+// cqlFilterFromCompound returns the CQL_FILTER that f stands for, or nil. Cortex stores a CQL_FILTER with a category
+// such as Service as a COMPOUND_FILTER: a type filter that includes only that entity type, and a Generic CQL filter
+// with the same query.
+func cqlFilterFromCompound(f *cortex.PluginEntityFilter) *cortex.PluginEntityFilter {
+	if f == nil || f.Type != pluginFilterCompound || f.Category != "" || f.Query != "" || f.CqlFilter == nil || f.TypeFilter == nil {
+		return nil
+	}
+	if g := f.EntityGroupFilter; g != nil && (len(g.EntityGroups) > 0 || len(g.ExcludedEntityGroups) > 0) {
+		return nil
+	}
+	t := f.TypeFilter
+	if !t.Include || len(t.Types) != 1 || len(t.Providers) > 0 || f.CqlFilter.Category != "Generic" {
+		return nil
+	}
+	category, ok := pluginCategoryForEntityType[t.Types[0]]
+	if !ok {
+		return nil
+	}
+	return &cortex.PluginEntityFilter{
+		Type:       pluginFilterCql,
+		Category:   category,
+		Query:      f.CqlFilter.Query,
+		CqlVersion: f.CqlFilter.CqlVersion,
 	}
 }
 
@@ -222,15 +260,20 @@ func matchPriorFilters(contexts []cortex.PluginContext, prior *PluginResourceMod
 			if result[i] != nil || c.EntityFilter == nil {
 				continue
 			}
-			// The key of the API context that we look for in the prior contexts.
+			// The key of the API context that we look for in the prior contexts, and the key of the CQL_FILTER that
+			// it can stand for.
 			want := key(c.Type, c.EntityFilter.Type, c.EntityFilter.Category, c.EntityFilter.Query)
+			wantCql := ""
+			if cql := cqlFilterFromCompound(c.EntityFilter); cql != nil {
+				wantCql = key(c.Type, cql.Type, cql.Category, cql.Query)
+			}
 
 			for j, p := range prior.Contexts {
 				if used[j] || p.EntityFilter == nil {
 					continue
 				}
 				f := p.EntityFilter
-				if key(p.Type.ValueString(), f.Type.ValueString(), f.Category.ValueString(), f.Query.ValueString()) == want {
+				if k := key(p.Type.ValueString(), f.Type.ValueString(), f.Category.ValueString(), f.Query.ValueString()); k == want || k == wantCql {
 					// Take the first unused prior context with the same key. Equal contexts are therefore paired in
 					// order, and a prior context is never used twice.
 					used[j] = true
