@@ -76,8 +76,7 @@ jobs:
           terraform_wrapper: false
       - run: go mod download
       - name: Unit tests
-          ER_PROBE: "1"
-        run: go test -v -count=1 ./internal/provider -run TestAccZZEntityRelationshipProbe
+        run: go test -v -cover ./...
 
   # Run acceptance tests against the real Cortex API. With CORTEX_API_URL unset,
   # the provider defaults to production (https://api.getcortexapp.com), so these
